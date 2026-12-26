@@ -30,7 +30,7 @@ func TestSelect(t *testing.T) {
 					b[i] = float32(i%15-7) * 0.25
 				}
 			}
-			p, ok := TryExact(a, b, m, k, n)
+			p, ok := tryExactT(t, a, b, m, k, n)
 			if !ok || !p.cert().Exact() || p.Both() != (kind == 0 && n > 1) {
 				t.Fatal(n, kind, p, ok)
 			}
@@ -57,7 +57,7 @@ func TestSelect(t *testing.T) {
 		}
 		for _, v := range []float32{math.Float32frombits(1 << 31), float32(math.NaN()), float32(math.Inf(-1)), 0x1p-80} {
 			b[len(b)-1] = v
-			if _, ok := TryExact(a, b, m, k, n); ok {
+			if _, ok := tryExactT(t, a, b, m, k, n); ok {
 				t.Fatal("bad dense input", n, v)
 			}
 		}
@@ -65,19 +65,20 @@ func TestSelect(t *testing.T) {
 	for j := range a {
 		a[j] = float32(j % 15)
 	}
-	if _, ok := TryExact(a, a[:k], m, k, 1); ok {
+	if _, ok := tryExactT(t, a, a[:k], m, k, 1); ok {
 		t.Fatal("selected an unrelated dense matrix")
 	}
-	defer func() {
-		if recover() != ErrShape {
-			t.Fatal("expected a shape error")
-		}
-	}()
-	TryExact(nil, nil, 1, 1, 1)
+	if p, ok, err := TryExact(nil, nil, 1, 1, 1); p != nil || ok || err != ErrShape {
+		t.Fatal("expected a shape error", err)
+	}
+	var none *Product
+	if err := none.Mul(nil, nil); err != ErrShape {
+		t.Fatal("nil product accepted", err)
+	}
 }
 
 func TestMixedDenseGrid(t *testing.T) {
-	l, ok := TryLeft([]float32{1, 1, 1, 1}, 2, 2, 4)
+	l, ok := tryLeftT(t, []float32{1, 1, 1, 1}, 2, 2, 4)
 	if !ok {
 		t.Fatal("missing left")
 	}
@@ -111,7 +112,7 @@ func TestCoordinateProbe(t *testing.T) {
 	if !promising(a, b, m, k, n) {
 		t.Fatal("missed disjoint support")
 	}
-	p, ok := TryExact(a, b, m, k, n)
+	p, ok := tryExactT(t, a, b, m, k, n)
 	if !ok || p.Stats().Products != 0 {
 		t.Fatal("disjoint support was rejected", ok)
 	}

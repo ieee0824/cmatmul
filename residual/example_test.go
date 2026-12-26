@@ -33,8 +33,14 @@ func ExampleTryExact() {
 			a[i*q+t], b[t*q+i] = v, v
 		}
 	}
-	if p, ok := residual.TryExact(a, b, q, q, q); ok {
-		p.Mul(c, make([]uint64, p.ScratchWords()))
+	p, ok, err := residual.TryExact(a, b, q, q, q)
+	if err != nil {
+		panic(err)
+	}
+	if ok {
+		if err := p.Mul(c, make([]uint64, p.ScratchWords())); err != nil {
+			panic(err)
+		}
 		fmt.Println(p.Both(), p.Stats().Products)
 	} else {
 		denseMul(c, a, b, q, q, q)
@@ -54,13 +60,18 @@ func ExampleTryLeft() {
 		1, 2, 4,
 		1, 5, 4,
 	}
-	left, ok := residual.TryLeft(a, 3, 3, 8)
+	left, ok, err := residual.TryLeft(a, 3, 3, 8)
+	if err != nil {
+		panic(err)
+	}
 	if !ok {
 		panic("not compressible")
 	}
 	c := make([]float32, 3)
 	for _, b := range [][]float32{{1, 0, 0}, {0, 1, 1}} {
-		left.Mul(c, b, 1)
+		if err := left.Mul(c, b, 1); err != nil {
+			panic(err)
+		}
 		fmt.Println(c)
 	}
 	// Output:
@@ -79,10 +90,13 @@ func ExamplePlan_Rows() {
 	fmt.Println(p.Exact())
 	r := p.Rows()
 	fmt.Println(r.LiveRows(), r.BufferLen(), r.ScratchWords())
-	r.Visit(make([]float32, r.BufferLen()), make([]uint64, r.ScratchWords()), func(i int, row []float32) bool {
+	_, err = r.Visit(make([]float32, r.BufferLen()), make([]uint64, r.ScratchWords()), func(i int, row []float32) bool {
 		fmt.Println(i, row)
 		return true
 	})
+	if err != nil {
+		panic(err)
+	}
 	// Output:
 	// true
 	// 1 3 0

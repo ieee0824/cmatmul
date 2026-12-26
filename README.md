@@ -26,8 +26,12 @@ Go 1.22 以降で動きます。外部への依存は `golang.org/x/sys` だけ�
 import "github.com/ieee0824/cmatmul/residual"
 
 // 圧縮できれば正確だと証明したうえで掛ける。できなければ通常の密な積を使う。
-if p, ok := residual.TryExact(a, b, m, k, n); ok {
-	p.Mul(c, make([]uint64, p.ScratchWords()))
+p, ok, err := residual.TryExact(a, b, m, k, n)
+if err != nil {
+	return err // 寸法とスライスの長さが合わない
+}
+if ok {
+	err = p.Mul(c, make([]uint64, p.ScratchWords()))
 } else {
 	denseMul(c, a, b, m, k, n)
 }

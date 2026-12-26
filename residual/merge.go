@@ -12,12 +12,18 @@ func (p *Plan) ScratchWords() int {
 // Mul overwrites c (m by n, row-major) with the product. It needs
 // ScratchWords uint64s of scratch, whose contents need not be zero.
 // Use Exact to check whether the result is certified to be exact.
+// It returns [ErrShape], before writing c, if c does not have m*n
+// elements or scratch is shorter than ScratchWords.
 //
 // If the right differences form a single path, Mul visits short lists in
 // column order without recording the touched columns in a bitmap. Other
 // rows use the usual bitmap.
-func (p *Plan) Mul(c []float32, scratch []uint64) {
+func (p *Plan) Mul(c []float32, scratch []uint64) error {
+	if p == nil || len(c) != p.m*p.n || len(scratch) < p.ScratchWords() {
+		return ErrShape
+	}
 	p.product(c, scratch, true)
+	return nil
 }
 
 // mergeRow evaluates one left row with 0, 1 or 2 terms. The CSR indices

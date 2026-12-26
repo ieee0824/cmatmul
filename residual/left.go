@@ -11,27 +11,33 @@ type Left struct {
 // retain the right factor, including if the original B is discarded.
 func (p *Plan) Left() Left { return Left{p.m, p.k, p.left} }
 
-// TryLeft builds a single compressed factor. A positive limit bounds
-// the number of stored residuals. Zero tries a small rejection sample
-// and requires at most one nonzero per eight input values.
-func TryLeft(a []float32, m, k int, limit int64) (Left, bool) {
+// TryLeft compresses the m by k row-major matrix a by storing each row
+// as its exact difference from a parent row. A positive limit bounds the
+// number of stored residuals. Zero tries a small rejection sample and
+// requires at most one nonzero per eight input values.
+//
+// It returns ok=false, with a nil error, when a is not sparse enough in
+// this representation; the caller then uses a dense product. It returns
+// [ErrShape] if the dimensions do not match len(a) and [ErrOptions] if
+// limit is negative. The input can be reused after TryLeft returns.
+func TryLeft(a []float32, m, k int, limit int64) (Left, bool, error) {
 	if !size(m, k) || len(a) != m*k {
-		panic(ErrShape)
+		return Left{}, false, ErrShape
 	}
 	if limit < 0 {
-		panic(ErrOptions)
+		return Left{}, false, ErrOptions
 	}
 	if limit == 0 {
 		if denseSample(a, m, k, false) {
-			return Left{}, false
+			return Left{}, false, nil
 		}
 		limit = int64(len(a)) / 8
 	}
 	s, ok := scan(a, m, k, false, limit)
 	if !ok {
-		return Left{}, false
+		return Left{}, false, nil
 	}
-	return Left{m, k, s}, true
+	return Left{m, k, s}, true, nil
 }
 
 // Bytes returns the encoded payload length, excluding capacity slack.
@@ -43,11 +49,17 @@ func (l Left) RetainedBytes() int64 { return l.data.retainedBytes() }
 // Nonzeros returns the number of scalar residuals.
 func (l Left) Nonzeros() int { return len(l.data.value) }
 
-// Mul multiplies the encoded matrix by a dense k by n matrix into
-// disjoint caller-owned storage. No allocation or dense copy of A is
-// required. Single-change rows combine scaling and restoration.
-func (l Left) Mul(c, b []float32, n int) {
+// Mul overwrites c (m by n, row-major) with A times the dense k by n
+// row-major matrix b. c must not overlap b. No allocation or dense copy
+// of A is required. Single-change rows combine scaling and restoration.
+// It returns [ErrShape], before writing c, if the slice lengths do not
+// match the dimensions.
+func (l Left) Mul(c, b []float32, n int) error {
+	if l.m == 0 || !size(l.m, n) || !size(l.k, n) || len(c) != l.m*n || len(b) != l.k*n {
+		return ErrShape
+	}
 	l.multiply(c, b, n, true)
+	return nil
 }
 
 func (l Left) multiply(c, b []float32, n int, small bool) {

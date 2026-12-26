@@ -101,6 +101,8 @@ func allocateTileRight(k, n int) (*TileRight, error) {
 // with one shape. A workspace must not be shared by concurrent calls.
 type TileWorkspace struct{ r *TileRight }
 
+// NewTileWorkspace allocates a workspace for k by n right matrices. It
+// returns the same errors as PackTileRight for an invalid shape.
 func NewTileWorkspace(k, n int) (*TileWorkspace, error) {
 	r, err := allocateTileRight(k, n)
 	if err != nil {
@@ -109,6 +111,8 @@ func NewTileWorkspace(k, n int) (*TileWorkspace, error) {
 	return &TileWorkspace{r}, nil
 }
 
+// Bytes returns the size of the workspace's packed buffer, including
+// padding.
 func (w *TileWorkspace) Bytes() int64 { return w.r.Bytes() }
 
 // MulFresh packs one right matrix in the workspace, then multiplies.
@@ -152,8 +156,11 @@ func (r *TileRight) fill(b []int8, needSum bool) {
 	}
 }
 
+// Dims returns the left matrix's dimensions and signed bit width.
 func (l *TileLeft) Dims() (m, k, width int) { return l.m, l.k, l.width }
-func (r *TileRight) Dims() (k, n int)       { return r.k, r.n }
+
+// Dims returns the right matrix's dimensions.
+func (r *TileRight) Dims() (k, n int) { return r.k, r.n }
 
 // Bytes returns the packed payload size including all padding.
 func (l *TileLeft) Bytes() int64 { return int64(len(l.data)) }
