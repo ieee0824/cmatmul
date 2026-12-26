@@ -22,9 +22,18 @@ import (
 	"slices"
 )
 
+// Errors returned by the constructors and products. Compare with ==
+// or errors.Is.
 var (
+	// ErrShape reports dimensions that are not positive or do not match
+	// the slice lengths.
 	ErrShape = errors.New("corner: invalid dimensions or slice length")
+	// ErrEntry reports an entry outside the matrix, an entry with a zero
+	// value, or two entries at the same position. Entries need not be
+	// sorted.
 	ErrEntry = errors.New("corner: noncanonical or out-of-bounds difference")
+	// ErrRange reports that the values of a matrix, or of a product of
+	// two matrices, cannot be proved to fit in int64.
 	ErrRange = errors.New("corner: cannot certify signed 64-bit range")
 )
 

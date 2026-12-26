@@ -100,25 +100,26 @@ func TestStreamSpace(t *testing.T) {
 		}
 		buf, marks := make([]float32, r.BufferLen()), make([]uint64, r.ScratchWords())
 		cnt := 0
-		if r.Visit(buf, marks, func(i int, x []float32) bool { cnt++; return cnt != 5 }) || cnt != 5 {
-			t.Fatal("early stop")
+		if done, err := r.Visit(buf, marks, func(i int, x []float32) bool { cnt++; return cnt != 5 }); done || err != nil || cnt != 5 {
+			t.Fatal("early stop", err)
 		}
+		keep := func(int, []float32) bool { return true }
 		for _, bad := range []bool{false, true} {
 			if bad && len(marks) == 0 {
 				continue
 			}
-			func() {
-				defer func() {
-					if recover() != ErrShape {
-						t.Fatal("undersized output accepted")
-					}
-				}()
-				if bad {
-					r.Visit(buf, marks[:len(marks)-1], nil)
-				} else {
-					r.Visit(buf[:len(buf)-1], marks, nil)
-				}
-			}()
+			var err error
+			if bad {
+				_, err = r.Visit(buf, marks[:len(marks)-1], keep)
+			} else {
+				_, err = r.Visit(buf[:len(buf)-1], marks, keep)
+			}
+			if err != ErrShape {
+				t.Fatal("undersized output accepted", err)
+			}
+		}
+		if _, err := r.Visit(buf, marks, nil); err != ErrShape {
+			t.Fatal("nil yield accepted", err)
 		}
 	}
 	check(p, 1, true)
@@ -163,14 +164,15 @@ func TestRowScheduleSigned(t *testing.T) {
 		buf := make([]float32, rows.BufferLen()+1)
 		buf[len(buf)-1] = 123
 		marks := make([]uint64, rows.ScratchWords())
-		if !rows.Visit(buf, marks, func(i int, x []float32) bool {
+		done, err := rows.Visit(buf, marks, func(i int, x []float32) bool {
 			link := f.parent[i]
 			if len(x) != n || cap(x) != n || seen[i] || link != 0 && !seen[max(link, -link)-1] {
 				t.Fatal("invalid order")
 			}
 			seen[i] = true
 			return true
-		}) || slices.Contains(seen, false) || buf[len(buf)-1] != 123 {
+		})
+		if !done || err != nil || slices.Contains(seen, false) || buf[len(buf)-1] != 123 {
 			t.Fatal("short traversal or buffer overrun")
 		}
 	}

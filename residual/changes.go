@@ -14,6 +14,9 @@ type Change struct {
 	Delta        float32
 }
 
+// ErrChanges reports a change list that FromChanges cannot accept: a
+// change outside the matrix, out of order or duplicated, a zero or
+// nonfinite delta, or a running sum that is not exact in float32.
 var ErrChanges = errors.New("residual: changes must be ordered, unique, nonzero and exactly accumulable")
 
 // FromChanges builds both path factors directly from sparse increments.

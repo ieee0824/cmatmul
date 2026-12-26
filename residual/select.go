@@ -13,22 +13,31 @@ type Product struct {
 	grid grid
 }
 
-// TryExact selects a sufficiently sparse path with a proof that all
-// output arithmetic is exact. On failure it returns nil, false so the
-// caller can use its usual dense multiplication. It is a conservative
-// heuristic; it may decline useful inputs. It never estimates elapsed time.
+// TryExact multiplies the row-major matrices a (m by k) and b (k by n)
+// in compressed form when that is possible with a proof that all output
+// arithmetic is exact. It is a conservative heuristic; it may decline
+// useful inputs. It never estimates elapsed time.
+//
+// When the inputs are not suitable it returns ok=false with a nil error,
+// so the caller can use its usual dense multiplication. It returns
+// [ErrShape] if the dimensions do not match the slice lengths.
 //
 // The caller must keep b unchanged when Both reports false. Neither a
 // nor b is retained for a two-sided product. Negative zeros and nonfinite
 // values are declined. The proof assumes gradual underflow.
-func TryExact(a, b []float32, m, k, n int) (*Product, bool) {
+func TryExact(a, b []float32, m, k, n int) (p *Product, ok bool, err error) {
 	if !size(m, k) || !size(k, n) || !size(m, n) || len(a) != m*k || len(b) != k*n {
-		panic(ErrShape)
+		return nil, false, ErrShape
 	}
+	p, ok = tryExact(a, b, m, k, n)
+	return p, ok, nil
+}
+
+func tryExact(a, b []float32, m, k, n int) (*Product, bool) {
 	if denseSample(a, m, k, false) || !promising(a, b, m, k, n) {
 		return nil, false
 	}
-	l, ok := TryLeft(a, m, k, int64(len(a))/8)
+	l, ok, _ := TryLeft(a, m, k, int64(len(a))/8) // shapes were checked by TryExact
 	if !ok {
 		return nil, false
 	}
@@ -122,18 +131,27 @@ func (p *Product) Both() bool { return p.pair != nil }
 func (p *Product) Plan() *Plan { return p.pair }
 
 func (p *Product) cert() grid { return p.grid }
+
+// ScratchWords returns the number of uint64s that Mul needs as scratch.
+// It is zero for a one-sided product.
 func (p *Product) ScratchWords() int {
 	if p.Both() {
 		return p.pair.ScratchWords()
 	}
 	return 0
 }
+
+// RetainedBytes returns the memory held by the product, including
+// unused slice capacity and, for a one-sided product, the retained dense
+// right input.
 func (p *Product) RetainedBytes() int64 {
 	if p.Both() {
 		return p.pair.RetainedBytes()
 	}
 	return p.left.RetainedBytes() + 4*int64(len(p.b))
 }
+
+// Stats returns the product's sizes and operation counts.
 func (p *Product) Stats() Stats {
 	if p.Both() {
 		z := p.pair.Stats()
@@ -152,14 +170,18 @@ func (p *Product) Stats() Stats {
 		LeftBytes: l.Bytes(), RightBytes: 4 * int64(len(p.b))}
 }
 
-// Mul overwrites c. It requires ScratchWords uint64s. For one-sided
-// products, c must be disjoint from the retained dense right input.
-func (p *Product) Mul(c []float32, scratch []uint64) {
-	if p.Both() {
-		p.pair.Mul(c, scratch)
-	} else {
-		p.left.Mul(c, p.b, p.n)
+// Mul overwrites c (m by n, row-major) with the product. It requires
+// ScratchWords uint64s of scratch. For one-sided products, c must be
+// disjoint from the retained dense right input. It returns [ErrShape],
+// before writing c, if the slice lengths are wrong.
+func (p *Product) Mul(c []float32, scratch []uint64) error {
+	if p == nil {
+		return ErrShape
 	}
+	if p.Both() {
+		return p.pair.Mul(c, scratch)
+	}
+	return p.left.Mul(c, p.b, p.n)
 }
 
 // When columns are independent, at most one value per row of B

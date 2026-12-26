@@ -17,11 +17,11 @@ func TestLeftReuse(t *testing.T) {
 			}
 		}
 	}
-	l, ok := TryLeft(a, m, k, 0)
+	l, ok := tryLeftT(t, a, m, k, 0)
 	if !ok || l.Nonzeros() != 5 || l.Bytes() != 4*(m+1+m)+8*5 {
 		t.Fatal(l, ok)
 	}
-	if _, ok := TryLeft(a, m, k, 4); ok {
+	if _, ok := tryLeftT(t, a, m, k, 4); ok {
 		t.Fatal("left value limit")
 	}
 	rng := rand.New(rand.NewPCG(993, 442))
@@ -44,15 +44,17 @@ func TestLeftReuse(t *testing.T) {
 			}
 		}
 	}
-	for _, f := range []func(){func() { TryLeft(nil, m, k, 0) }, func() { TryLeft(a, m, k, -1) }, func() { l.Mul(nil, nil, 0) }} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Error("missing panic")
-				}
-			}()
-			f()
-		}()
+	if _, ok, err := TryLeft(nil, m, k, 0); ok || err != ErrShape {
+		t.Error("short input accepted", err)
+	}
+	if _, ok, err := TryLeft(a, m, k, -1); ok || err != ErrOptions {
+		t.Error("negative limit accepted", err)
+	}
+	if err := l.Mul(nil, nil, 0); err != ErrShape {
+		t.Error("empty product accepted", err)
+	}
+	if err := (Left{}).Mul(nil, nil, 1); err != ErrShape {
+		t.Error("zero Left accepted", err)
 	}
 }
 

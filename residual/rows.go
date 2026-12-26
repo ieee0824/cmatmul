@@ -119,9 +119,12 @@ func (q *Rows) schedule() {
 // LiveRows is the number of row buffers in the schedule.
 func (q *Rows) LiveRows() int { return q.count }
 
-// BufferLen returns the required number of float32s. ScratchWords gives
-// the size of the independent bitmap, in uint64s.
-func (q *Rows) BufferLen() int    { return q.count * q.p.n }
+// BufferLen returns the number of float32s that Visit needs for its row
+// buffers.
+func (q *Rows) BufferLen() int { return q.count * q.p.n }
+
+// ScratchWords returns the number of uint64s that Visit needs for its
+// bitmap of touched columns.
 func (q *Rows) ScratchWords() int { return q.p.ScratchWords() }
 
 // indexBytes excludes the shared Plan, the workspace and Go headers.
@@ -129,13 +132,15 @@ func (q *Rows) indexBytes() int64 { return 8 * int64(len(q.steps)) }
 
 // Visit emits every original row number exactly once, in dependency
 // order. The row is read-only and valid only until yield returns.
-// Returning false from yield stops immediately. Visit returns true
+// Returning false from yield stops immediately. Visit reports true
 // after a full traversal and false if stopped. It allocates nothing.
-func (q *Rows) Visit(buffer []float32, scratch []uint64, yield func(int, []float32) bool) bool {
-	p, n := q.p, q.p.n
-	if len(buffer) < q.BufferLen() || len(scratch) < q.ScratchWords() {
-		panic(ErrShape)
+// It returns [ErrShape], before calling yield, if buffer is shorter than
+// BufferLen, scratch is shorter than ScratchWords, or yield is nil.
+func (q *Rows) Visit(buffer []float32, scratch []uint64, yield func(int, []float32) bool) (bool, error) {
+	if q == nil || yield == nil || len(buffer) < q.BufferLen() || len(scratch) < q.ScratchWords() {
+		return false, ErrShape
 	}
+	p, n := q.p, q.p.n
 	scratch = scratch[:q.ScratchWords()]
 	dst := 0
 	for pos := range p.m {
@@ -165,10 +170,10 @@ func (q *Rows) Visit(buffer []float32, scratch []uint64, yield func(int, []float
 			p.denseRow(d, base, i, link < 0)
 		}
 		if !yield(i, d) {
-			return false
+			return false, nil
 		}
 	}
-	return true
+	return true, nil
 }
 
 // With one column every right list has length at most one. Saving the

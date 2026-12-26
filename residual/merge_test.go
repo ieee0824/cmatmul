@@ -58,10 +58,13 @@ func TestMergeScratch(t *testing.T) {
 	if p.ScratchWords() != 1 {
 		t.Fatal("wide row requires bitmap")
 	}
-	defer func() {
-		if recover() != ErrShape {
-			t.Error("short scratch accepted")
-		}
-	}()
-	p.Mul(make([]float32, 2), nil)
+	if err := p.Mul(make([]float32, 2), nil); err != ErrShape {
+		t.Error("short scratch accepted", err)
+	}
+	if err := p.Mul(make([]float32, 3), make([]uint64, 1)); err != ErrShape {
+		t.Error("wrong output length accepted", err)
+	}
+	if err := p.Mul(make([]float32, 2), make([]uint64, 1)); err != nil {
+		t.Error(err)
+	}
 }

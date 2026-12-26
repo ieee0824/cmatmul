@@ -94,7 +94,7 @@ func TestSelectPeak(t *testing.T) {
 	for j := range n {
 		b[3*n+j] = float32(2*((j/4)%2)-1) * 31
 	}
-	p, ok := TryExact(a, b, m, k, n)
+	p, ok := tryExactT(t, a, b, m, k, n)
 	if !ok || !p.Both() || p.Plan().productGrid().Exact() || !p.cert().Exact() {
 		t.Fatal("expected a pair certified by the peak bound")
 	}

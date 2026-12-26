@@ -71,14 +71,24 @@ type Plan struct {
 	stats Stats
 }
 
+// Stats returns the plan's sizes and operation counts.
 func (p *Plan) Stats() Stats { return p.stats }
 
 // runWords returns the number of uint64 words required by mulRuns.
 func (p *Plan) runWords() int { return len(p.reset) }
 
+// Errors returned for invalid input. A matrix that is valid but cannot
+// be compressed is not an error: the Try functions report it with
+// ok=false. Compare with == or errors.Is.
 var (
-	ErrShape   = errors.New("residual: need positive dimensions and exact slice lengths, at most 2^31-1 entries per matrix")
-	ErrValue   = errors.New("residual: inputs must be finite and cannot contain negative zero")
+	// ErrShape reports dimensions that are not positive, slice lengths
+	// that do not match them, a matrix with more than 2^31-1 entries,
+	// or output and scratch slices of the wrong length.
+	ErrShape = errors.New("residual: need positive dimensions and exact slice lengths, at most 2^31-1 entries per matrix")
+	// ErrValue reports a nonfinite value or a negative zero.
+	ErrValue = errors.New("residual: inputs must be finite and cannot contain negative zero")
+	// ErrOptions reports an invalid parameter, such as a negative limit
+	// for TryLeft.
 	ErrOptions = errors.New("residual: invalid options")
 )
 

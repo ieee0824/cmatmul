@@ -22,11 +22,22 @@ import (
 	"math"
 )
 
+// Errors returned by the packing functions and products. Compare with
+// == or errors.Is.
 var (
-	ErrShape     = errors.New("lowbit: invalid dimensions or slice length")
-	ErrWidth     = errors.New("lowbit: signed width must be 1, 2, 4 or 8")
-	ErrValue     = errors.New("lowbit: input outside the chosen signed width")
-	ErrRange     = errors.New("lowbit: cannot guarantee a signed int32 result")
+	// ErrShape reports dimensions that are not positive, do not match
+	// the slice lengths, or do not agree between the two operands.
+	ErrShape = errors.New("lowbit: invalid dimensions or slice length")
+	// ErrWidth reports a signed width other than 1, 2, 4 or 8 bits.
+	ErrWidth = errors.New("lowbit: signed width must be 1, 2, 4 or 8")
+	// ErrValue reports an input value that does not fit in the chosen
+	// signed width.
+	ErrValue = errors.New("lowbit: input outside the chosen signed width")
+	// ErrRange reports that the inner dimension is so large that an
+	// int32 accumulator could overflow.
+	ErrRange = errors.New("lowbit: cannot guarantee a signed int32 result")
+	// ErrWorkspace reports a nil or zero-value workspace. A workspace of
+	// the wrong shape is reported as ErrShape.
 	ErrWorkspace = errors.New("lowbit: missing workspace")
 )
 
