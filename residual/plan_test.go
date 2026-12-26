@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func must(t *testing.T, a, b []float32, m, k, n int, opts Options) *Plan {
+func must(t *testing.T, a, b []float32, m, k, n int, opts planOptions) *Plan {
 	t.Helper()
-	p, err := Prepare(a, b, m, k, n, opts)
+	p, err := prepare(a, b, m, k, n, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestSteps(t *testing.T) {
 			}
 		}
 		for _, h := range []int{1, 32, 127, q} {
-			p := must(t, a, b, q, q, q, Options{h, h})
+			p := must(t, a, b, q, q, q, planOptions{h, h})
 			tiles := (q + h - 1) / h
 			nz := q*tiles + q - tiles
 			count := q*tiles*tiles + (q-tiles)*(2*tiles+1)
@@ -43,7 +43,7 @@ func TestSteps(t *testing.T) {
 				continue
 			}
 			c := make([]float32, q*q)
-			p.MulRuns(c, make([]uint64, p.ScratchWords()))
+			p.mulRuns(c, make([]uint64, p.runWords()))
 			for i, v := range c {
 				r, j := i/q+1, i%q+1
 				if v != float32(q+2*r+2*j+4*min(r, j)) {
@@ -85,17 +85,17 @@ func TestExactEdge(t *testing.T) {
 func TestExtremeAndRoundoff(t *testing.T) {
 	a := []float32{1, 0x1p-30, math.SmallestNonzeroFloat32, math.MaxFloat32, -math.MaxFloat32}
 	b := slices.Clone(a)
-	p := must(t, a, b, 5, 1, 5, Options{})
+	p := must(t, a, b, 5, 1, 5, planOptions{})
 	if p.Stats().RowLinks != 0 || p.Stats().ColLinks != 0 {
 		t.Fatal("inexact difference")
 	}
 	x, y := make([]float32, len(a)), make([]float32, len(b))
-	p.Unpack(x, y)
+	p.unpack(x, y)
 	if !slices.Equal(x, a) || !slices.Equal(y, b) {
 		t.Fatal(x, y)
 	}
-	p = must(t, []float32{8388609, 8388610}, []float32{1.5}, 2, 1, 1, Options{})
-	p.Mul(x[:2])
+	p = must(t, []float32{8388609, 8388610}, []float32{1.5}, 2, 1, 1, planOptions{})
+	p.mulDirect(x[:2])
 	if x[1] == float32(8388610*1.5) || math.Abs(float64(x[1])-8388610*1.5) != 1 {
 		t.Fatal("did not reproduce the rounding example", x)
 	}
@@ -104,20 +104,20 @@ func TestExtremeAndRoundoff(t *testing.T) {
 func TestBadInputs(t *testing.T) {
 	z := []float32{0}
 	for _, d := range [][3]int{{0, 1, 1}, {1, 0, 1}, {2, 1, 1}, {-1, 1, 1}, {1, 1, math.MaxInt32}, {math.MaxInt, 2, 1}} {
-		if _, err := Prepare(z, z, d[0], d[1], d[2], Options{}); err != ErrShape {
+		if _, err := prepare(z, z, d[0], d[1], d[2], planOptions{}); err != ErrShape {
 			t.Fatal(d, err)
 		}
 	}
 	for _, v := range []float32{math.Float32frombits(1 << 31), float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
-		if _, err := Prepare(z, []float32{v}, 1, 1, 1, Options{}); err != ErrValue {
+		if _, err := prepare(z, []float32{v}, 1, 1, 1, planOptions{}); err != ErrValue {
 			t.Fatal(v, err)
 		}
 	}
-	if _, err := Prepare(z, z, 1, 1, 1, Options{RowSpan: -1}); err != ErrOptions {
+	if _, err := prepare(z, z, 1, 1, 1, planOptions{RowSpan: -1}); err != ErrOptions {
 		t.Fatal(err)
 	}
-	p := must(t, z, []float32{1, 2}, 1, 1, 2, Options{})
-	for _, f := range []func(){func() { p.Mul(nil) }, func() { p.MulLeft(nil, nil) }, func() { p.MulRuns(make([]float32, 2), nil) }, func() { p.Unpack(z, nil) }} {
+	p := must(t, z, []float32{1, 2}, 1, 1, 2, planOptions{})
+	for _, f := range []func(){func() { p.mulDirect(nil) }, func() { p.mulLeft(nil, nil) }, func() { p.mulRuns(make([]float32, 2), nil) }, func() { p.unpack(z, nil) }} {
 		func() {
 			defer func() {
 				if recover() != ErrShape {
@@ -133,25 +133,25 @@ func checkPlan(t *testing.T, p *Plan, a, b []float32, integers bool) {
 	t.Helper()
 	m, k, n := p.m, p.k, p.n
 	x, y := make([]float32, len(a)), make([]float32, len(b))
-	p.Unpack(x, y)
+	p.unpack(x, y)
 	same := func(v, w float32) bool { return math.Float32bits(v) == math.Float32bits(w) }
 	if !slices.EqualFunc(a, x, same) || !slices.EqualFunc(b, y, same) {
 		t.Fatal("input recovery changed bits")
 	}
 	c := make([]float32, m*n)
 	first := make([]float32, len(c))
-	mark := make([]uint64, p.ScratchWords()+1)
+	mark := make([]uint64, p.runWords()+1)
 	for j := range mark {
 		mark[j] = ^uint64(0)
 	}
 	stream := p.Rows()
 	buf := make([]float32, stream.BufferLen())
 	for i, f := range []func(){
-		func() { p.Mul(c) },
-		func() { p.MulRuns(c, mark) },
-		func() { p.MulMerged(c, mark[:p.MergeWords()]) },
+		func() { p.mulDirect(c) },
+		func() { p.mulRuns(c, mark) },
+		func() { p.Mul(c, mark[:p.ScratchWords()]) },
 		func() { stream.Visit(buf, mark, func(i int, row []float32) bool { copy(c[i*n:], row); return true }) },
-		func() { p.MulLeft(c, b) },
+		func() { p.mulLeft(c, b) },
 		func() { p.Left().Mul(c, b, n) },
 	} {
 		for j := range c {
@@ -201,7 +201,7 @@ func TestPaths(t *testing.T) {
 					}
 				}
 			}
-			for _, s := range []Options{{}, {1, 1}, {0, 1}, {1, 0}, {3, 5}, {4, 64}, {m + 3, n + 1}} {
+			for _, s := range []planOptions{{}, {1, 1}, {0, 1}, {1, 0}, {3, 5}, {4, 64}, {m + 3, n + 1}} {
 				p := must(t, a, b, m, k, n, s)
 				checkPlan(t, p, a, b, true)
 			}
@@ -212,9 +212,9 @@ func TestPaths(t *testing.T) {
 func TestZeroAndRepeated(t *testing.T) {
 	a := []float32{2, 3, 2, 3, 0, 0, 0, 0, 0, 0, 3, 4, 3, 4}
 	b := make([]float32, 2*262)
-	checkPlan(t, must(t, a, b, 7, 2, 262, Options{}), a, b, true)
+	checkPlan(t, must(t, a, b, 7, 2, 262, planOptions{}), a, b, true)
 	for j := range b {
 		b[j] = float32(j / 89)
 	}
-	checkPlan(t, must(t, a, b, 7, 2, 262, Options{ColSpan: 127}), a, b, true)
+	checkPlan(t, must(t, a, b, 7, 2, 262, planOptions{ColSpan: 127}), a, b, true)
 }

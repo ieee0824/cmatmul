@@ -10,7 +10,7 @@ type Product struct {
 	left Left
 	b    []float32
 	n    int
-	grid Grid
+	grid grid
 }
 
 // TryExact selects a sufficiently sparse path with a proof that all
@@ -38,9 +38,9 @@ func TryExact(a, b []float32, m, k, n int) (*Product, bool) {
 		if r, ok := scan(b, k, n, true, limit); ok {
 			q := assemble(l.data, r, m, k, n)
 			if q.RetainedBytes() < denseBytes && q.Stats().Products <= max(int64(m)*int64(n)/4, int64(m)+int64(k)+int64(n)) {
-				g := q.ProductGrid()
+				g := q.productGrid()
 				if !g.Exact() {
-					g = q.PeakGrid()
+					g = q.peakGrid()
 				}
 				if g.Exact() {
 					return &Product{pair: q, n: n, grid: g}, true
@@ -121,10 +121,10 @@ func (p *Product) Both() bool { return p.pair != nil }
 // or sharing individual operands. It is nil for a one-sided product.
 func (p *Product) Plan() *Plan { return p.pair }
 
-func (p *Product) Grid() Grid { return p.grid }
+func (p *Product) cert() grid { return p.grid }
 func (p *Product) ScratchWords() int {
 	if p.Both() {
-		return p.pair.MergeWords()
+		return p.pair.ScratchWords()
 	}
 	return 0
 }
@@ -137,7 +137,7 @@ func (p *Product) RetainedBytes() int64 {
 func (p *Product) Stats() Stats {
 	if p.Both() {
 		z := p.pair.Stats()
-		z.ScratchBytes = 8 * int64(p.pair.MergeWords())
+		z.ScratchBytes = 8 * int64(p.pair.ScratchWords())
 		return z
 	}
 	l, n := p.left, p.n
@@ -156,7 +156,7 @@ func (p *Product) Stats() Stats {
 // products, c must be disjoint from the retained dense right input.
 func (p *Product) Mul(c []float32, scratch []uint64) {
 	if p.Both() {
-		p.pair.MulMerged(c, scratch)
+		p.pair.Mul(c, scratch)
 	} else {
 		p.left.Mul(c, p.b, p.n)
 	}
@@ -166,7 +166,7 @@ func (p *Product) Mul(c []float32, scratch []uint64) {
 // contributes to a given output. Its maximum magnitude therefore
 // suffices. The first test is an inexpensive bound for byte-sized
 // integers. The second uses a separate binary grid per inner position.
-func (l Left) denseGrid(b []float32, n int) (Grid, bool) {
+func (l Left) denseGrid(b []float32, n int) (grid, bool) {
 	small := true
 	var high float32
 	for _, x := range b {
@@ -178,7 +178,7 @@ func (l Left) denseGrid(b []float32, n int) (Grid, bool) {
 		high = max(high, math.Float32frombits(u&0x7fffffff))
 	}
 	if small {
-		var g Grid
+		var g grid
 		for _, v := range l.data.value {
 			g.term(v)
 		}
@@ -187,17 +187,17 @@ func (l Left) denseGrid(b []float32, n int) (Grid, bool) {
 			return g, true
 		}
 	}
-	mass := make([]Grid, l.k)
+	mass := make([]grid, l.k)
 	for i, t := range l.data.index {
 		mass[t].term(l.data.value[i])
 	}
-	var total Grid
+	var total grid
 	for t, x := range mass {
-		var y Grid
+		var y grid
 		for _, v := range b[t*n : (t+1)*n] {
 			u := math.Float32bits(v)
 			if u == 1<<31 || u&0x7fffffff >= 0x7f800000 {
-				return Grid{}, false
+				return grid{}, false
 			}
 			if x.Units != 0 {
 				y.maximum(v)
@@ -205,7 +205,7 @@ func (l Left) denseGrid(b []float32, n int) (Grid, bool) {
 		}
 		total.add(x.Units*y.Units, x.Exponent+y.Exponent)
 		if !total.Exact() {
-			return Grid{}, false
+			return grid{}, false
 		}
 	}
 	return total, true

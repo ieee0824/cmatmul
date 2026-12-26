@@ -31,7 +31,7 @@ func TestSelect(t *testing.T) {
 				}
 			}
 			p, ok := TryExact(a, b, m, k, n)
-			if !ok || !p.Grid().Exact() || p.Both() != (kind == 0 && n > 1) {
+			if !ok || !p.cert().Exact() || p.Both() != (kind == 0 && n > 1) {
 				t.Fatal(n, kind, p, ok)
 			}
 			if (p.Plan() != nil) != p.Both() || p.Stats().ScratchBytes != int64(8*p.ScratchWords()) {

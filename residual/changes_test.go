@@ -60,7 +60,7 @@ func TestChangeStreams(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		q := must(t, a, b, m, k, n, Options{})
+		q := must(t, a, b, m, k, n, planOptions{})
 		if p.Stats() != q.Stats() {
 			t.Fatal("different stream plan", p.Stats())
 		}

@@ -6,7 +6,7 @@ import "math"
 // with absolute coefficient at most Units. It requires a valid FP32 grid
 // and rejects negative zero. There is no need to scan a new right operand
 // when the producer already guarantees this property.
-func (g Grid) Covers(b []float32) bool {
+func (g grid) Covers(b []float32) bool {
 	if !g.Exact() {
 		return false
 	}
@@ -29,12 +29,12 @@ func (g Grid) Covers(b []float32) bool {
 	return true
 }
 
-// ExactWith proves exact arithmetic for the product of a PeakGrid and
+// ExactWith proves exact arithmetic for the product of a peakGrid and
 // any conforming right operand. Both grids must fit in FP32. A false
 // result need not imply actual rounding. Assumes gradual underflow.
-func (g Grid) ExactWith(rhs Grid) bool {
+func (g grid) ExactWith(rhs grid) bool {
 	return g.Exact() && rhs.Exact() && (g.Units == 0 || rhs.Units == 0 ||
-		Grid{g.Exponent + rhs.Exponent, g.Units * rhs.Units}.Exact())
+		grid{g.Exponent + rhs.Exponent, g.Units * rhs.Units}.Exact())
 }
 
 // Track coefficients in units of the finest step in the input. Every
@@ -55,13 +55,13 @@ func (v *coefficients) change(t uint32, x int32) {
 	v.norm += abs32(old+x) - abs32(old)
 }
 
-func (g *Grid) include(norm int64) bool {
+func (g *grid) include(norm int64) bool {
 	g.Units = max(g.Units, min(uint64(over), uint64(norm)))
 	return g.Units < over
 }
 
-func (g *Grid) step(x float32, first bool) {
-	var t Grid
+func (g *grid) step(x float32, first bool) {
+	var t grid
 	t.term(x)
 	if first || t.Exponent < g.Exponent {
 		g.Exponent = t.Exponent
@@ -78,21 +78,11 @@ func (v *coefficients) toUnits(x float32) (int32, bool) {
 	return int32(y), true
 }
 
-// PeakGrid bounds every linear form in Left.Mul on a common grid.
-// It tracks the maximum L1 norm of a residual row or a reconstructed
-// row, not the sum of the norms along a path. Compute once for any
-// number or width of changing dense right operands. O(m+k+nnz) time,
-// O(m+k) workspace. Units saturates at 2^24+1.
-func (l Left) PeakGrid() Grid {
-	g, _ := l.rowBounds(false)
-	return g
-}
-
 // In both-norm mode, a large L1 norm need not invalidate the
 // L-infinity bound. Stop only if an individual coefficient is too large.
-func (l Left) rowBounds(both bool) (Grid, uint64) {
+func (l Left) rowBounds(both bool) (grid, uint64) {
 	s := &l.data
-	var g Grid
+	var g grid
 	var high int64
 	if len(s.value) == 0 {
 		return g, 0
@@ -119,14 +109,14 @@ func (l Left) rowBounds(both bool) (Grid, uint64) {
 		for h := s.offset[i]; h < s.offset[id]; h++ {
 			x, ok := v.toUnits(s.value[h])
 			if !ok {
-				return Grid{g.Exponent, over}, over
+				return grid{g.Exponent, over}, over
 			}
 			residual += abs32(x)
 			v.change(s.index[h], sign*x)
 			if both {
 				high = max(high, abs32(x), abs32(v.v[s.index[h]]))
 				if high >= over {
-					return Grid{g.Exponent, over}, over
+					return grid{g.Exponent, over}, over
 				}
 			}
 		}

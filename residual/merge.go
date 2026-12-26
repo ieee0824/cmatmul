@@ -1,19 +1,22 @@
 package residual
 
-// MergeWords returns the minimum number of uint64s needed by MulMerged.
+// ScratchWords returns the minimum number of uint64s needed by Mul.
 // A single right path and at most two terms per left row need none.
-func (p *Plan) MergeWords() int {
+func (p *Plan) ScratchWords() int {
 	if p.stats.ColLinks == p.n-1 && !p.wide {
 		return 0
 	}
-	return p.ScratchWords()
+	return p.runWords()
 }
 
-// MulMerged is equivalent to MulRuns. If the right differences form
-// a single path, it visits short lists in column order without recording
-// the touched columns in a bitmap. Other rows use the usual bitmap.
-// c must have m*n elements. The contents of scratch need not be zero.
-func (p *Plan) MulMerged(c []float32, scratch []uint64) {
+// Mul overwrites c (m by n, row-major) with the product. It needs
+// ScratchWords uint64s of scratch, whose contents need not be zero.
+// Use Exact to check whether the result is certified to be exact.
+//
+// If the right differences form a single path, Mul visits short lists in
+// column order without recording the touched columns in a bitmap. Other
+// rows use the usual bitmap.
+func (p *Plan) Mul(c []float32, scratch []uint64) {
 	p.product(c, scratch, true)
 }
 

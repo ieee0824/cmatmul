@@ -26,10 +26,10 @@ import (
 	"math"
 )
 
-// Options controls the linear-time predecessor representation. A positive
+// planOptions controls the linear-time predecessor representation. A positive
 // span starts an independent stripe every span vertices. Span 1 stores
 // each vertex directly (sparse input). Zero uses a single stripe.
-type Options struct {
+type planOptions struct {
 	RowSpan, ColSpan int
 }
 
@@ -73,8 +73,8 @@ type Plan struct {
 
 func (p *Plan) Stats() Stats { return p.stats }
 
-// ScratchWords returns the number of uint64 words required by MulRuns.
-func (p *Plan) ScratchWords() int { return len(p.reset) }
+// runWords returns the number of uint64 words required by mulRuns.
+func (p *Plan) runWords() int { return len(p.reset) }
 
 var (
 	ErrShape   = errors.New("residual: need positive dimensions and exact slice lengths, at most 2^31-1 entries per matrix")
@@ -151,10 +151,10 @@ func path(x []float32, h, w, span int, cols bool) forest {
 	return f
 }
 
-// Prepare encodes A (m by k) and B (k by n). It links a row or column
+// prepare encodes A (m by k) and B (k by n). It links a row or column
 // to its immediate predecessor unless a stripe starts or some difference
 // is inexact. No sorting or search is needed.
-func Prepare(a, b []float32, m, k, n int, opt Options) (*Plan, error) {
+func prepare(a, b []float32, m, k, n int, opt planOptions) (*Plan, error) {
 	if opt.RowSpan < 0 || opt.ColSpan < 0 {
 		return nil, ErrOptions
 	}
@@ -283,9 +283,9 @@ func (s *side) unpack(x []float32, h, w int, cols bool) {
 	}
 }
 
-// Unpack recovers both original inputs, including every nonzero mantissa.
+// unpack recovers both original inputs, including every nonzero mantissa.
 // The two output slices must be disjoint and exactly sized.
-func (p *Plan) Unpack(a, b []float32) {
+func (p *Plan) unpack(a, b []float32) {
 	if len(a) != p.m*p.k || len(b) != p.k*p.n {
 		panic(ErrShape)
 	}

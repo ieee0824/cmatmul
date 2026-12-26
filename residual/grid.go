@@ -5,18 +5,18 @@ import (
 	"math/bits"
 )
 
-// Grid is a sufficient certificate of exact FP32 evaluation. All
+// grid is a sufficient certificate of exact FP32 evaluation. All
 // elementary residual products are integer multiples of 2^Exponent.
 // Units bounds the sum of their absolute values on that grid. The
 // count saturates at 2^24+1. The zero product has exponent zero.
-type Grid struct {
+type grid struct {
 	Exponent int
 	Units    uint64
 }
 
 // Exact includes gradual underflow. The guarantee does not apply on
 // machines configured to flush subnormal values to zero.
-func (g Grid) Exact() bool {
+func (g grid) Exact() bool {
 	return g.Units == 0 || g.Units <= 1<<24 && g.Exponent >= -149 && g.Exponent <= 127 &&
 		math.Ldexp(float64(g.Units), g.Exponent) <= math.MaxFloat32
 }
@@ -32,7 +32,7 @@ func shift(n uint64, s int) uint64 {
 
 // Retain the finest grid encountered, including when all coefficients
 // happen to sum to an even number. Never shift out significant bits.
-func (g *Grid) add(n uint64, exp int) {
+func (g *grid) add(n uint64, exp int) {
 	if n == 0 {
 		return
 	}
@@ -46,7 +46,7 @@ func (g *Grid) add(n uint64, exp int) {
 	g.Exponent = low
 }
 
-func (g *Grid) term(v float32) {
+func (g *grid) term(v float32) {
 	u := math.Float32bits(v) & 0x7fffffff
 	if u == 0 {
 		return
@@ -61,11 +61,11 @@ func (g *Grid) term(v float32) {
 }
 
 // maximum records the largest absolute value on a common grid.
-func (g *Grid) maximum(v float32) {
+func (g *grid) maximum(v float32) {
 	if v == 0 {
 		return
 	}
-	var z Grid
+	var z grid
 	z.term(v)
 	if g.Units == 0 {
 		*g = z
@@ -76,26 +76,34 @@ func (g *Grid) maximum(v float32) {
 	g.Exponent = low
 }
 
-// ProductGrid computes a certificate for Mul, MulRuns, MulMerged and Rows in time
+// productGrid computes a certificate for Mul, mulDirect, mulRuns and Rows in time
 // proportional to k plus the stored nonzeros. It uses O(k) scratch.
 // Each intermediate sum uses each pair (E_it,F_tj) at most once.
 // A bound on total absolute product mass thus covers every stage.
 // Failure to certify does not imply any error in the computed result.
-func (p *Plan) ProductGrid() Grid {
-	mass := make([]Grid, p.k)
+func (p *Plan) productGrid() grid {
+	mass := make([]grid, p.k)
 	for i, t := range p.left.index {
 		mass[t].term(p.left.value[i])
 	}
-	var total Grid
+	var total grid
 	for t, x := range mass {
 		if x.Units == 0 {
 			continue
 		}
-		var y Grid
+		var y grid
 		for _, v := range p.right.value[p.right.offset[t]:p.right.offset[t+1]] {
 			y.term(v)
 		}
 		total.add(x.Units*y.Units, x.Exponent+y.Exponent)
 	}
 	return total
+}
+
+// Exact reports whether every product computed from this plan, by Mul or
+// by Rows, is certified to equal the exactly rounded FP32 result. False
+// does not imply an error, only that neither available bound applies.
+// The guarantee assumes gradual underflow.
+func (p *Plan) Exact() bool {
+	return p.productGrid().Exact() || p.peakGrid().Exact()
 }

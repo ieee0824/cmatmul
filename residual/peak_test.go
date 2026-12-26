@@ -63,7 +63,7 @@ func TestPairNorms(t *testing.T) {
 			g = path(b, k, n, 0, true)
 		}
 		p := encode(a, b, m, k, n, f, g)
-		got := p.PeakGrid()
+		got := p.peakGrid()
 		s, x := denseBound(a, m, k, false, f.parent)
 		u, y := denseBound(b, n, k, true, g.parent)
 		want := min(s*y, u*x)
@@ -95,7 +95,7 @@ func TestSelectPeak(t *testing.T) {
 		b[3*n+j] = float32(2*((j/4)%2)-1) * 31
 	}
 	p, ok := TryExact(a, b, m, k, n)
-	if !ok || !p.Both() || p.Plan().ProductGrid().Exact() || !p.Grid().Exact() {
+	if !ok || !p.Both() || p.Plan().productGrid().Exact() || !p.cert().Exact() {
 		t.Fatal("expected a pair certified by the peak bound")
 	}
 	c := make([]float32, m*n)

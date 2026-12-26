@@ -4,29 +4,29 @@ import "math"
 
 // Merge two pairs of L1 and Linf bounds using both orientations of
 // Holder's inequality. Each bound uses the common grid of its operand.
-func innerGrid(a Grid, aMax uint64, b Grid, bMax uint64) Grid {
+func innerGrid(a grid, aMax uint64, b grid, bMax uint64) grid {
 	units := min(uint64(over), a.Units*bMax, b.Units*aMax)
 	if units == 0 {
-		return Grid{}
+		return grid{}
 	}
-	return Grid{a.Exponent + b.Exponent, units}
+	return grid{a.Exponent + b.Exponent, units}
 }
 
-// PeakGrid certifies Mul, MulRuns, MulMerged, Rows and Intervals by
+// peakGrid certifies Mul, mulDirect, mulRuns and Rows by
 // bounding all residual and restored rows and columns. This is a
-// second sufficient test, useful if ProductGrid counts many repeated
+// second sufficient test, useful if productGrid counts many repeated
 // changes along the same path. It can also be weaker if the grids of
 // different inner axes have very different exponents.
 // O(m+n+k+nnz) time. Natural right paths need O(m+n+k) scratch;
 // other column forests also need a transpose of the right residuals.
-func (p *Plan) PeakGrid() Grid {
+func (p *Plan) peakGrid() grid {
 	if p.stats.Products == 0 {
-		return Grid{}
+		return grid{}
 	}
 	a, x := p.Left().rowBounds(true)
 	r := &p.right
 	if p.n == 1 || len(p.reset) != 0 && p.stats.ColLinks == p.n-1 {
-		var g Grid
+		var g grid
 		for i, v := range r.value {
 			g.step(v, i == 0)
 		}
@@ -36,7 +36,7 @@ func (p *Plan) PeakGrid() Grid {
 			for j := r.offset[t]; j < r.offset[t+1]; j++ {
 				v = z.update(v, r.index[j], r.value[j])
 				if z.high >= over {
-					return Grid{a.Exponent + g.Exponent, over}
+					return grid{a.Exponent + g.Exponent, over}
 				}
 			}
 		}
@@ -73,14 +73,14 @@ func (p *Plan) transposedRight() Left {
 }
 
 type columnNorms struct {
-	g           Grid
+	g           grid
 	c           coefficients
 	diff, terms []int64
 	points      []int64
 	high        int64
 }
 
-func newColumnNorms(g Grid, n int) columnNorms {
+func newColumnNorms(g grid, n int) columnNorms {
 	return columnNorms{g: g, c: coefficients{scale: math.Ldexp(1, -g.Exponent)}, diff: make([]int64, n), terms: make([]int64, n)}
 }
 
@@ -99,7 +99,7 @@ func (z *columnNorms) update(old int32, j uint32, v float32) int32 {
 	return next
 }
 
-func (z *columnNorms) bounds() (Grid, uint64) {
+func (z *columnNorms) bounds() (grid, uint64) {
 	var current int64
 	for j, d := range z.diff {
 		current += d

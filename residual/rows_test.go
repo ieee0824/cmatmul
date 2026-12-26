@@ -95,8 +95,8 @@ func TestStreamSpace(t *testing.T) {
 	}
 	check := func(p *Plan, want int, linear bool) {
 		r := p.Rows()
-		if r.LiveRows() != want || (r.IndexBytes() == 0) != linear {
-			t.Fatal("unexpected capacity", r.LiveRows(), r.IndexBytes())
+		if r.LiveRows() != want || (r.indexBytes() == 0) != linear {
+			t.Fatal("unexpected capacity", r.LiveRows(), r.indexBytes())
 		}
 		buf, marks := make([]float32, r.BufferLen()), make([]uint64, r.ScratchWords())
 		cnt := 0
@@ -152,11 +152,11 @@ func TestRowScheduleSigned(t *testing.T) {
 		for i := range b {
 			b[i] = float32(rng.IntN(9) - 4)
 		}
-		q := must(t, a, b, m, k, n, Options{ColSpan: []int{0, 3, 1}[trial%3]})
+		q := must(t, a, b, m, k, n, planOptions{ColSpan: []int{0, 3, 1}[trial%3]})
 		p := encode(a, b, m, k, n, f, q.right.forest)
 		checkPlan(t, p, a, b, true)
 		rows := p.Rows()
-		if rows.IndexBytes() != 0 && rows.IndexBytes() != int64(8*m) {
+		if rows.indexBytes() != 0 && rows.indexBytes() != int64(8*m) {
 			t.Fatal("schedule size")
 		}
 		seen := make([]bool, m)
