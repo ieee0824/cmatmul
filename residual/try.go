@@ -2,22 +2,22 @@ package residual
 
 import "math"
 
-// Budget limits fast-path construction. Zero uses the heuristic defaults:
+// pathBudget limits fast-path construction. Zero uses the heuristic defaults:
 // at most one nonzero per eight input values in total, and at most one
 // residual product per four outputs (at least m+k+n products allowed).
 // With default MaxValues, a small deterministic sample can also decline
 // a dense input before allocating. Set MaxValues explicitly to skip that
 // heuristic. The limits govern work and storage, not accuracy or speed.
-type Budget struct {
+type pathBudget struct {
 	MaxValues, MaxProducts int64
 }
 
-// TryPaths scans for changes without building a dense difference matrix.
+// tryPaths scans for changes without building a dense difference matrix.
 // It either encodes both complete predecessor paths or returns nil, false
 // so a caller can fall back to its dense kernel. It declines inexact
 // edges, invalid values, and plans over budget. It never alters A or B.
 // Invalid dimensions and negative budgets panic.
-func TryPaths(a, b []float32, m, k, n int, budget Budget) (*Plan, bool) {
+func tryPaths(a, b []float32, m, k, n int, budget pathBudget) (*Plan, bool) {
 	if !size(m, k) || !size(k, n) || !size(m, n) || len(a) != m*k || len(b) != k*n {
 		panic(ErrShape)
 	}

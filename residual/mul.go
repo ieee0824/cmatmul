@@ -38,9 +38,9 @@ func restoreRow(c []float32, i, w int, link int32) {
 	}
 }
 
-// Mul computes the sparse row product EF and applies the right and
+// mulDirect computes the sparse row product EF and applies the right and
 // left inverses in dependency order. It overwrites c without scratch.
-func (p *Plan) Mul(c []float32) {
+func (p *Plan) mulDirect(c []float32) {
 	if len(c) != p.m*p.n {
 		panic(ErrShape)
 	}
@@ -74,10 +74,10 @@ func (p *Plan) denseRow(row, base []float32, i int, neg bool) {
 	}
 }
 
-// MulLeft multiplies the compressed left factor by any dense k by n
+// mulLeft multiplies the compressed left factor by any dense k by n
 // right operand. The two slices must be disjoint. This also provides
 // a one-sided baseline without reconstructing a dense copy of A.
-func (p *Plan) MulLeft(c, b []float32) {
+func (p *Plan) mulLeft(c, b []float32) {
 	if len(c) != p.m*p.n || len(b) != p.k*p.n {
 		panic(ErrShape)
 	}
@@ -121,16 +121,16 @@ func addScalar(dst, src []float32, v float32) {
 	}
 }
 
-// MulRuns uses a bitmap to skip unchanged right prefixes. On a general
+// mulRuns uses a bitmap to skip unchanged right prefixes. On a general
 // right forest it delegates to Mul. Supply at least ScratchWords words.
 // The scratch contents need not be zero. c must have exactly m*n elements.
-func (p *Plan) MulRuns(c []float32, scratch []uint64) {
+func (p *Plan) mulRuns(c []float32, scratch []uint64) {
 	p.product(c, scratch, false)
 }
 
 func (p *Plan) product(c []float32, scratch []uint64, merge bool) {
 	if len(p.reset) == 0 {
-		p.Mul(c)
+		p.mulDirect(c)
 		return
 	}
 	merge = merge && p.stats.ColLinks == p.n-1

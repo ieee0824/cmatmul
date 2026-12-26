@@ -36,7 +36,9 @@ Apple M2 の1スレッドで測った結果です。
   - 32 角と 64 角では、準備後も BLAS の方が速い。
   - 独立な乱数・UCI Chess・MNIST では、自動選択（`TryExact`）が圧縮を見送る。
   - 右辺が1列で左辺を一度しか使わない場合は、初回の積が BLAS より遅い。
-- **残したもの:** `TryExact`、`TryLeft`、`FromChanges`、`Prepare`、`TryPaths`、`Plan.Rows`。
+- **残したもの:** `TryExact`、`TryLeft`、`FromChanges`、`Plan.Mul`、`Plan.Exact`、`Plan.Rows`。
+  - 内部で使う `prepare`・`tryPaths` と、別の経路の積（`mulDirect`・`mulRuns`・`mulLeft`）、正確さの証明の中身（`grid`・`productGrid`・`peakGrid`）は非公開にした。
+  - `Plan.Mul` は、fmatrix の `MulMerged` にあたる。
 - **残さなかったもの:** Baseline・States・Hybrid・RLE・Intervals・Optimize（木の探索）・直列化。
 
 ### corner

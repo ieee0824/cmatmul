@@ -76,7 +76,7 @@ func ExamplePlan_Rows() {
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(p.ProductGrid().Exact())
+	fmt.Println(p.Exact())
 	r := p.Rows()
 	fmt.Println(r.LiveRows(), r.BufferLen(), r.ScratchWords())
 	r.Visit(make([]float32, r.BufferLen()), make([]uint64, r.ScratchWords()), func(i int, row []float32) bool {

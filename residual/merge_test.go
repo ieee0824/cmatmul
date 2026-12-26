@@ -9,12 +9,12 @@ import (
 func TestMergeTie(t *testing.T) {
 	// The two updates cancel before the prefix is advanced. Advancing
 	// once per update would change 1.5 to 2 due to rounding.
-	p := must(t, []float32{1.5, 1}, []float32{1, 8388609, 0, -12582912}, 1, 2, 2, Options{})
-	if p.MergeWords() != 0 || p.ScratchWords() == 0 || p.ProductGrid().Exact() {
+	p := must(t, []float32{1.5, 1}, []float32{1, 8388609, 0, -12582912}, 1, 2, 2, planOptions{})
+	if p.ScratchWords() != 0 || p.runWords() == 0 || p.productGrid().Exact() {
 		t.Fatal("unusual test case was simplified")
 	}
 	d := make([]float32, 2)
-	p.MulMerged(d, nil)
+	p.Mul(d, nil)
 	if d[0] != 1.5 || d[1] != 1.5 {
 		t.Fatal("shared column added twice to prefix", d)
 	}
@@ -41,10 +41,10 @@ func TestMergedRows(t *testing.T) {
 				}
 			}
 			for _, span := range []int{0, 1, 4, 64} {
-				p := must(t, a, b, m, k, n, Options{ColSpan: span})
+				p := must(t, a, b, m, k, n, planOptions{ColSpan: span})
 				x, y := make([]float32, m*n), make([]float32, m*n)
-				p.MulRuns(x, make([]uint64, p.ScratchWords()))
-				p.MulMerged(y, make([]uint64, p.MergeWords()))
+				p.mulRuns(x, make([]uint64, p.runWords()))
+				p.Mul(y, make([]uint64, p.ScratchWords()))
 				if !slices.Equal(x, y) {
 					t.Fatalf("merge differs with k=%d n=%d span=%d", k, n, span)
 				}
@@ -54,8 +54,8 @@ func TestMergedRows(t *testing.T) {
 }
 
 func TestMergeScratch(t *testing.T) {
-	p := must(t, []float32{1, 2, 3}, []float32{4, 0, 1, 0, 0, 3}, 1, 3, 2, Options{})
-	if p.MergeWords() != 1 {
+	p := must(t, []float32{1, 2, 3}, []float32{4, 0, 1, 0, 0, 3}, 1, 3, 2, planOptions{})
+	if p.ScratchWords() != 1 {
 		t.Fatal("wide row requires bitmap")
 	}
 	defer func() {
@@ -63,5 +63,5 @@ func TestMergeScratch(t *testing.T) {
 			t.Error("short scratch accepted")
 		}
 	}()
-	p.MulMerged(make([]float32, 2), nil)
+	p.Mul(make([]float32, 2), nil)
 }

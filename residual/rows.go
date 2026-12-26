@@ -122,10 +122,10 @@ func (q *Rows) LiveRows() int { return q.count }
 // BufferLen returns the required number of float32s. ScratchWords gives
 // the size of the independent bitmap, in uint64s.
 func (q *Rows) BufferLen() int    { return q.count * q.p.n }
-func (q *Rows) ScratchWords() int { return q.p.MergeWords() }
+func (q *Rows) ScratchWords() int { return q.p.ScratchWords() }
 
-// IndexBytes excludes the shared Plan, the workspace and Go headers.
-func (q *Rows) IndexBytes() int64 { return 8 * int64(len(q.steps)) }
+// indexBytes excludes the shared Plan, the workspace and Go headers.
+func (q *Rows) indexBytes() int64 { return 8 * int64(len(q.steps)) }
 
 // Visit emits every original row number exactly once, in dependency
 // order. The row is read-only and valid only until yield returns.
